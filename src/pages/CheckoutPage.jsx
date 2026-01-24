@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
+import { supabase } from '../lib/supabaseClient';
+import Icons from '../icons';
 import './CheckoutPage.css';
 
 export default function CheckoutPage() {
@@ -31,16 +33,58 @@ export default function CheckoutPage() {
         setFormData(prev => ({ ...prev, [name]: value }));
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
         if (step === 1) {
             setStep(2);
         } else if (step === 2) {
-            // Simulate order placement
-            const newOrderId = 'TL' + Date.now().toString().slice(-8);
-            setOrderId(newOrderId);
-            setOrderPlaced(true);
-            clearCart();
+            try {
+                const newOrderId = 'TL' + Date.now().toString().slice(-8);
+
+                // 1. Create Order
+                const { error: orderError } = await supabase
+                    .from('orders')
+                    .insert([{
+                        id: newOrderId,
+                        user_id: user?.id,
+                        total: total,
+                        status: 'pending',
+                        shipping_address: {
+                            name: formData.name,
+                            phone: formData.phone,
+                            address: formData.address,
+                            city: formData.city,
+                            postcode: formData.postcode
+                        },
+                        payment_method: formData.paymentMethod
+                    }]);
+
+                if (orderError) throw orderError;
+
+                // 2. Create Order Items
+                const orderItems = cartItems.map(item => ({
+                    order_id: newOrderId,
+                    product_id: item.id,
+                    product_name: item.name,
+                    price: item.price,
+                    quantity: item.quantity
+                }));
+
+                const { error: itemsError } = await supabase
+                    .from('order_items')
+                    .insert(orderItems);
+
+                if (itemsError) throw itemsError;
+
+                // Success
+                setOrderId(newOrderId);
+                setOrderPlaced(true);
+                clearCart();
+
+            } catch (error) {
+                console.error('Order error:', error);
+                alert('下单失败: ' + error.message);
+            }
         }
     };
 
@@ -49,7 +93,7 @@ export default function CheckoutPage() {
             <div className="checkout-empty">
                 <div className="container">
                     <div className="empty-content">
-                        <div className="empty-icon">🛒</div>
+                        <div className="empty-icon"><Icons.ShoppingCart style={{ fontSize: '4rem', color: '#94a3b8' }} /></div>
                         <h2>购物车是空的</h2>
                         <p>请先添加商品到购物车</p>
                         <Link to="/products" className="btn btn-primary">
@@ -89,7 +133,7 @@ export default function CheckoutPage() {
     return (
         <div className="checkout-page">
             <div className="container">
-                <h1 className="checkout-title">🛒 结账</h1>
+                <h1 className="checkout-title"><Icons.ShoppingCart style={{ marginRight: '10px', verticalAlign: 'middle' }} /> 结账</h1>
 
                 {/* Progress Steps */}
                 <div className="checkout-steps">
@@ -110,7 +154,7 @@ export default function CheckoutPage() {
                         <form onSubmit={handleSubmit}>
                             {step === 1 && (
                                 <div className="form-section">
-                                    <h2>📦 配送信息</h2>
+                                    <h2><Icons.Box style={{ marginRight: '10px', verticalAlign: 'middle' }} /> 配送信息</h2>
 
                                     {!isLoggedIn && (
                                         <div className="login-prompt">
@@ -225,7 +269,7 @@ export default function CheckoutPage() {
 
                             {step === 2 && (
                                 <div className="form-section">
-                                    <h2>💳 付款方式</h2>
+                                    <h2><Icons.CreditCard style={{ marginRight: '10px', verticalAlign: 'middle' }} /> 付款方式</h2>
 
                                     <div className="payment-methods">
                                         <label className={`payment-option ${formData.paymentMethod === 'cod' ? 'selected' : ''}`}>
@@ -271,7 +315,7 @@ export default function CheckoutPage() {
                                                 onChange={handleInputChange}
                                             />
                                             <div className="payment-content">
-                                                <span className="payment-icon">📱</span>
+                                                <span className="payment-icon"><Icons.Mobile style={{ fontSize: '1.5rem' }} /></span>
                                                 <div>
                                                     <span className="payment-name">电子钱包</span>
                                                     <span className="payment-desc">Touch n Go / GrabPay / Boost</span>
@@ -281,7 +325,7 @@ export default function CheckoutPage() {
                                     </div>
 
                                     <div className="shipping-summary">
-                                        <h3>📍 配送地址</h3>
+                                        <h3><Icons.MapMarker style={{ marginRight: '8px', verticalAlign: 'middle' }} /> 配送地址</h3>
                                         <p>
                                             <strong>{formData.name}</strong><br />
                                             {formData.phone}<br />

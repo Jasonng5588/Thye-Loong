@@ -4,13 +4,14 @@ const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 // Check if Supabase credentials are configured
-const isSupabaseConfigured = supabaseUrl && supabaseAnonKey &&
-    supabaseUrl !== 'https://tfnmvmpaeqghcygxjifq.supabase.co' &&
-    supabaseAnonKey !== 'your-anon-key-here';
+if (!supabaseUrl || !supabaseAnonKey) {
+    console.error('Supabase credentials not configured. Please set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env file');
+}
 
-// Create Supabase client only if configured, otherwise use null
-export const supabase = isSupabaseConfigured
+// Create Supabase client
+export const supabase = supabaseUrl && supabaseAnonKey
     ? createClient(supabaseUrl, supabaseAnonKey)
     : null;
 
-export const isUsingSupabase = isSupabaseConfigured;
+export const isUsingSupabase = !!supabase;
+

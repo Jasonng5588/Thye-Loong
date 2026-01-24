@@ -1,10 +1,25 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { products, categories } from '../data/products';
+import { supabase } from '../lib/supabaseClient';
 import ProductCard from '../components/ProductCard';
+import Icons from '../icons';
 import './ProductsPage.css';
 
+// Manual category mapping for display
+const categoriesList = [
+    { id: 'drinks', name: '饮料', icon: '🥤' },
+    { id: 'snacks', name: '零食', icon: '🍿' },
+    { id: 'instant', name: '即食', icon: '🍜' },
+    { id: 'daily', name: '日用品', icon: '🧴' },
+    { id: 'frozen', name: '冷冻', icon: '🧊' },
+    { id: 'bakery', name: '烘焙', icon: '🥖' },
+    { id: 'dairy', name: '乳品', icon: '🥛' },
+    { id: 'household', name: '家居', icon: '🏠' },
+];
+
 export default function ProductsPage() {
+    const [products, setProducts] = useState([]);
+    const [loading, setLoading] = useState(true);
     const [searchParams, setSearchParams] = useSearchParams();
     const [sortBy, setSortBy] = useState('default');
 
@@ -12,6 +27,27 @@ export default function ProductsPage() {
     const searchQuery = searchParams.get('search');
     const saleFilter = searchParams.get('sale') === 'true';
     const newFilter = searchParams.get('new') === 'true';
+
+    useEffect(() => {
+        fetchProducts();
+    }, []);
+
+    const fetchProducts = async () => {
+        try {
+            setLoading(true);
+            const { data, error } = await supabase
+                .from('products')
+                .select('*')
+                .eq('status', 'active'); // Only fetch active products
+
+            if (error) throw error;
+            setProducts(data || []);
+        } catch (error) {
+            console.error('Error fetching products:', error);
+        } finally {
+            setLoading(false);
+        }
+    };
 
     const filteredProducts = useMemo(() => {
         let result = [...products];
@@ -26,19 +62,19 @@ export default function ProductsPage() {
             const query = searchQuery.toLowerCase();
             result = result.filter(p =>
                 p.name.toLowerCase().includes(query) ||
-                p.nameEn.toLowerCase().includes(query) ||
-                p.description.toLowerCase().includes(query)
+                (p.name_en && p.name_en.toLowerCase().includes(query)) || // Use name_en from DB
+                (p.description && p.description.toLowerCase().includes(query))
             );
         }
 
         // Sale filter
         if (saleFilter) {
-            result = result.filter(p => p.isSale);
+            result = result.filter(p => p.is_sale); // is_sale (DB column)
         }
 
         // New filter
         if (newFilter) {
-            result = result.filter(p => p.isNew);
+            result = result.filter(p => p.is_new); // is_new (DB column)
         }
 
         // Sorting
@@ -54,22 +90,22 @@ export default function ProductsPage() {
                 break;
             default:
                 // Keep default order (hot items first)
-                result.sort((a, b) => (b.isHot ? 1 : 0) - (a.isHot ? 1 : 0));
+                result.sort((a, b) => (b.is_hot ? 1 : 0) - (a.is_hot ? 1 : 0));
         }
 
         return result;
-    }, [categoryFilter, searchQuery, saleFilter, newFilter, sortBy]);
+    }, [products, categoryFilter, searchQuery, saleFilter, newFilter, sortBy]);
 
-    const currentCategory = categories.find(c => c.id === categoryFilter);
+    const currentCategory = categoriesList.find(c => c.id === categoryFilter);
     const pageTitle = currentCategory
-        ? `${currentCategory.icon} ${currentCategory.name}`
+        ? <>{currentCategory.icon} {currentCategory.name}</>
         : saleFilter
-            ? '🔥 特价优惠'
+            ? <><Icons.Fire style={{ marginRight: '8px', verticalAlign: 'middle', color: '#f59e0b' }} /> 特价优惠</>
             : newFilter
-                ? '✨ 新品上架'
+                ? <><Icons.Sparkles style={{ marginRight: '8px', verticalAlign: 'middle', color: '#8b5cf6' }} /> 新品上架</>
                 : searchQuery
                     ? `搜索: "${searchQuery}"`
-                    : '🛒 所有商品';
+                    : <><Icons.ShoppingCart style={{ marginRight: '8px', verticalAlign: 'middle' }} /> 所有商品</>;
 
     const handleCategoryClick = (categoryId) => {
         if (categoryId === categoryFilter) {
@@ -110,16 +146,16 @@ export default function ProductsPage() {
                                         className={`category-btn ${!categoryFilter && !saleFilter && !newFilter ? 'active' : ''}`}
                                         onClick={clearFilters}
                                     >
-                                        🏪 所有商品
+                                        <Icons.Store style={{ marginRight: '6px', verticalAlign: 'middle' }} /> 所有商品
                                     </button>
                                 </li>
-                                {categories.map(category => (
+                                {categoriesList.map(category => (
                                     <li key={category.id}>
                                         <button
                                             className={`category-btn ${categoryFilter === category.id ? 'active' : ''}`}
                                             onClick={() => handleCategoryClick(category.id)}
                                         >
-                                            {category.icon} {category.name}
+                                            <span style={{ marginRight: '6px' }}>{category.icon}</span> {category.name}
                                         </button>
                                     </li>
                                 ))}
@@ -143,7 +179,7 @@ export default function ProductsPage() {
                                             setSearchParams(searchParams);
                                         }}
                                     >
-                                        🔥 特价商品
+                                        <Icons.Fire style={{ marginRight: '6px', verticalAlign: 'middle', color: '#f59e0b' }} /> 特价商品
                                     </button>
                                 </li>
                                 <li>
@@ -160,7 +196,7 @@ export default function ProductsPage() {
                                             setSearchParams(searchParams);
                                         }}
                                     >
-                                        ✨ 新品上架
+                                        <Icons.Sparkles style={{ marginRight: '6px', verticalAlign: 'middle', color: '#8b5cf6' }} /> 新品上架
                                     </button>
                                 </li>
                             </ul>
@@ -190,7 +226,9 @@ export default function ProductsPage() {
                         </div>
 
                         {/* Products */}
-                        {filteredProducts.length > 0 ? (
+                        {loading ? (
+                            <div className="loading-grid">加载中...</div>
+                        ) : filteredProducts.length > 0 ? (
                             <div className="products-grid">
                                 {filteredProducts.map(product => (
                                     <ProductCard key={product.id} product={product} />
@@ -198,7 +236,7 @@ export default function ProductsPage() {
                             </div>
                         ) : (
                             <div className="no-products">
-                                <div className="no-products-icon">🔍</div>
+                                <div className="no-products-icon"><Icons.Search style={{ fontSize: '3rem', color: '#94a3b8' }} /></div>
                                 <h3>没有找到商品</h3>
                                 <p>尝试更换筛选条件或搜索其他关键词</p>
                                 <button className="btn btn-primary" onClick={clearFilters}>

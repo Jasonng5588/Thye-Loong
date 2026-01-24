@@ -2,10 +2,12 @@
 .modal-overlay {
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.6);
-    z-index: 1000;
+    background: rgba(0, 0, 0, 0.75);
+    /* Darker background, no blur */
+    z-index: 99990;
+    /* Very high z-index */
     animation: fadeIn 0.2s ease;
-    backdrop-filter: blur(4px);
+    /* backdrop-filter: blur(4px); REMOVED to prevent rendering issues */
 }
 
 .login-modal {
@@ -18,7 +20,8 @@
     background: var(--white);
     border-radius: var(--radius-2xl);
     padding: var(--space-8);
-    z-index: 1001;
+    z-index: 99999;
+    /* Higher than overlay */
     animation: slideUp 0.3s ease;
     box-shadow: var(--shadow-xl);
 }
@@ -35,6 +38,8 @@
     color: var(--gray-400);
     border-radius: var(--radius-full);
     transition: all var(--transition-fast);
+    cursor: pointer;
+    /* Ensure cursor pointer */
 }
 
 .modal-close:hover {
@@ -109,6 +114,7 @@
     margin-top: var(--space-4);
     padding: var(--space-4);
     font-size: var(--font-size-base);
+    cursor: pointer;
 }
 
 .modal-footer {
@@ -122,10 +128,17 @@
     font-weight: 600;
     margin-left: var(--space-2);
     transition: color var(--transition-fast);
+    cursor: pointer;
+    background: none;
+    border: none;
+    padding: 0;
+    font-family: inherit;
+    font-size: inherit;
 }
 
 .switch-btn:hover {
     color: var(--primary-800);
+    text-decoration: underline;
 }
 
 .loading-spinner {

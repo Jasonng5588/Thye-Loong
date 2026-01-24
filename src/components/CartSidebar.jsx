@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
+import Icons from '../icons';
 import './CartSidebar.css';
 
 export default function CartSidebar() {
@@ -19,7 +20,7 @@ export default function CartSidebar() {
             <div className="cart-overlay" onClick={() => setIsCartOpen(false)} />
             <div className="cart-sidebar">
                 <div className="cart-header">
-                    <h2>🛒 购物车</h2>
+                    <h2><Icons.ShoppingCart style={{ marginRight: '8px', verticalAlign: 'middle' }} /> 购物车</h2>
                     <button
                         className="cart-close-btn"
                         onClick={() => setIsCartOpen(false)}
@@ -33,7 +34,7 @@ export default function CartSidebar() {
 
                 {cartItems.length === 0 ? (
                     <div className="cart-empty">
-                        <div className="cart-empty-icon">🛒</div>
+                        <div className="cart-empty-icon"><Icons.ShoppingCart style={{ fontSize: '3rem', color: '#94a3b8' }} /></div>
                         <p>购物车是空的</p>
                         <button
                             className="btn btn-primary"

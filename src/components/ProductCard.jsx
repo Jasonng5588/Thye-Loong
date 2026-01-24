@@ -19,7 +19,7 @@ export default function ProductCard({ product }) {
         <Link to={`/product/${product.id}`} className="product-card">
             <div className="product-image-wrapper">
                 <img
-                    src={product.image}
+                    src={product.image_url || product.image || 'https://via.placeholder.com/300?text=No+Image'}
                     alt={product.name}
                     className="product-image"
                     loading="lazy"

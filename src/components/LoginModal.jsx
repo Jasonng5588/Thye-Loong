@@ -17,6 +17,13 @@ export default function LoginModal() {
         if (isLoginModalOpen) {
             setLocalError('');
             clearError && clearError();
+
+            // Add Escape key listener
+            const handleEsc = (e) => {
+                if (e.key === 'Escape') handleClose();
+            };
+            window.addEventListener('keydown', handleEsc);
+            return () => window.removeEventListener('keydown', handleEsc);
         }
     }, [isLoginModalOpen, isRegister]);
 
@@ -74,7 +81,11 @@ export default function LoginModal() {
                 </div>
 
                 <form onSubmit={handleSubmit} className="login-form">
-                    {displayError && <div className="form-error">{displayError}</div>}
+                    {displayError && (
+                        <div className="form-error">
+                            {displayError.includes('rate limit') ? '请稍后再试 (尝试次数过多)' : displayError}
+                        </div>
+                    )}
 
                     {isRegister && (
                         <div className="form-group">
@@ -114,11 +125,22 @@ export default function LoginModal() {
                         />
                     </div>
 
-                    <button type="submit" className="btn btn-primary submit-btn" disabled={loading}>
+                    <button
+                        type="submit"
+                        className="btn btn-primary submit-btn"
+                        disabled={loading}
+                        style={{ opacity: loading ? 0.7 : 1, cursor: loading ? 'not-allowed' : 'pointer' }}
+                    >
                         {loading ? (
-                            <span className="loading-spinner">加载中...</span>
+                            <span className="loading-spinner">
+                                <svg className="animate-spin" viewBox="0 0 24 24" fill="none" width="16" height="16">
+                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                </svg>
+                                处理中...
+                            </span>
                         ) : (
-                            isRegister ? '注册' : '登录'
+                            isRegister ? '立即注册' : '登录'
                         )}
                     </button>
                 </form>

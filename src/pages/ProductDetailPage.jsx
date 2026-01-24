@@ -1,17 +1,64 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { products, categories } from '../data/products';
+import { supabase } from '../lib/supabaseClient'; // Use Supabase
 import { useCart } from '../context/CartContext';
-import ProductCard from '../components/ProductCard';
+import ProductCard from '../components/ProductCard'; // Ensure this can handle Supabase object structure
+import Icons from '../icons'; // Import icons for categories
 import './ProductDetailPage.css';
 
 export default function ProductDetailPage() {
     const { id } = useParams();
     const { addToCart, setIsCartOpen } = useCart();
+    const [product, setProduct] = useState(null);
+    const [loading, setLoading] = useState(true);
     const [quantity, setQuantity] = useState(1);
     const [addedToCart, setAddedToCart] = useState(false);
+    const [relatedProducts, setRelatedProducts] = useState([]);
 
-    const product = products.find(p => p.id === parseInt(id));
+    useEffect(() => {
+        fetchProduct();
+    }, [id]);
+
+    const fetchProduct = async () => {
+        try {
+            setLoading(true);
+            // Fetch main product
+            const { data, error } = await supabase
+                .from('products')
+                .select('*')
+                .eq('id', id)
+                .single();
+
+            if (error) throw error;
+            setProduct(data);
+
+            // Fetch related products (same category)
+            if (data.category) {
+                const { data: related } = await supabase
+                    .from('products')
+                    .select('*')
+                    .eq('category', data.category)
+                    .neq('id', data.id)
+                    .limit(4);
+                setRelatedProducts(related || []);
+            }
+        } catch (error) {
+            console.error('Error fetching product:', error);
+            setProduct(null);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    if (loading) {
+        return (
+            <div className="product-detail-page">
+                <div className="container" style={{ padding: '4rem 0', textAlign: 'center' }}>
+                    <div className="loading-spinner">加载中...</div>
+                </div>
+            </div>
+        );
+    }
 
     if (!product) {
         return (
@@ -27,17 +74,30 @@ export default function ProductDetailPage() {
         );
     }
 
-    const category = categories.find(c => c.id === product.category);
-    const relatedProducts = products
-        .filter(p => p.category === product.category && p.id !== product.id)
-        .slice(0, 4);
+    // Adapt category icon logic if needed
+    const getCategoryIcon = (cat) => {
+        switch (cat) {
+            case 'drinks': return <Icons.Drinks />;
+            case 'snacks': return <Icons.Snacks />;
+            default: return <Icons.Box />;
+        }
+    };
 
-    const discount = product.originalPrice
-        ? Math.round((1 - product.price / product.originalPrice) * 100)
-        : 0;
+    // Calculate mock original price for demo if not in DB, or use DB field
+    const price = parseFloat(product.price);
+    const originalPrice = product.original_price ? parseFloat(product.original_price) : null;
+    const discount = originalPrice ? Math.round((1 - price / originalPrice) * 100) : 0;
 
     const handleAddToCart = () => {
-        addToCart(product, quantity);
+        // Map DB fields to Cart item structure
+        const cartItem = {
+            id: product.id,
+            name: product.name,
+            price: price,
+            image: product.image_url,
+            category: product.category
+        };
+        addToCart(cartItem, quantity);
         setAddedToCart(true);
         setTimeout(() => {
             setIsCartOpen(true);
@@ -55,7 +115,7 @@ export default function ProductDetailPage() {
                         <span>/</span>
                         <Link to="/products">商品</Link>
                         <span>/</span>
-                        <Link to={`/products?category=${product.category}`}>{category?.name}</Link>
+                        <Link to={`/products?category=${product.category}`}>{product.category}</Link>
                         <span>/</span>
                         <span className="current">{product.name}</span>
                     </nav>
@@ -69,14 +129,11 @@ export default function ProductDetailPage() {
                         {/* Product Image */}
                         <div className="product-gallery">
                             <div className="main-image-wrapper">
-                                {product.isSale && discount > 0 && (
+                                {discount > 0 && (
                                     <span className="badge badge-sale">-{discount}%</span>
                                 )}
-                                {product.isNew && (
-                                    <span className="badge badge-new">新品</span>
-                                )}
                                 <img
-                                    src={product.image}
+                                    src={product.image_url || 'https://via.placeholder.com/400'}
                                     alt={product.name}
                                     className="main-image"
                                 />
@@ -86,29 +143,29 @@ export default function ProductDetailPage() {
                         {/* Product Info */}
                         <div className="product-info">
                             <div className="product-category-tag">
-                                {category?.icon} {category?.name}
+                                {getCategoryIcon(product.category)} {product.category}
                             </div>
 
                             <h1 className="product-title">{product.name}</h1>
-                            <p className="product-title-en">{product.nameEn}</p>
+                            {/* <p className="product-title-en">{product.nameEn}</p> */}
 
                             <div className="product-pricing">
-                                <span className="current-price">RM {product.price.toFixed(2)}</span>
-                                {product.originalPrice && (
+                                <span className="current-price">RM {price.toFixed(2)}</span>
+                                {originalPrice && (
                                     <>
                                         <span className="original-price">
-                                            RM {product.originalPrice.toFixed(2)}
+                                            RM {originalPrice.toFixed(2)}
                                         </span>
-                                        <span className="discount-tag">节省 RM {(product.originalPrice - product.price).toFixed(2)}</span>
+                                        <span className="discount-tag">节省 RM {(originalPrice - price).toFixed(2)}</span>
                                     </>
                                 )}
                             </div>
 
-                            <p className="product-description">{product.description}</p>
+                            <p className="product-description">{product.description || '暂无描述'}</p>
 
                             <div className="stock-info">
                                 <span className={`stock-status ${product.stock > 10 ? 'in-stock' : 'low-stock'}`}>
-                                    {product.stock > 10 ? '✓ 有库存' : `⚠ 仅剩 ${product.stock} 件`}
+                                    {product.stock > 10 ? '✓ 有库存' : product.stock > 0 ? `⚠ 仅剩 ${product.stock} 件` : '❌ 缺货'}
                                 </span>
                             </div>
 
@@ -138,7 +195,7 @@ export default function ProductDetailPage() {
                                 <button
                                     className={`add-to-cart-btn btn ${addedToCart ? 'added' : 'btn-accent'}`}
                                     onClick={handleAddToCart}
-                                    disabled={addedToCart}
+                                    disabled={addedToCart || product.stock <= 0}
                                 >
                                     {addedToCart ? (
                                         <>
@@ -186,8 +243,19 @@ export default function ProductDetailPage() {
                     <div className="container">
                         <h2 className="section-title">🔗 相关商品</h2>
                         <div className="related-grid">
-                            {relatedProducts.map(product => (
-                                <ProductCard key={product.id} product={product} />
+                            {relatedProducts.map(p => (
+                                // Use a simple wrapper or ensure ProductCard handles plain DB objects
+                                <ProductCard
+                                    key={p.id}
+                                    product={{
+                                        id: p.id,
+                                        name: p.name,
+                                        price: parseFloat(p.price),
+                                        image: p.image_url,
+                                        category: p.category,
+                                        originalPrice: p.original_price
+                                    }}
+                                />
                             ))}
                         </div>
                     </div>

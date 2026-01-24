@@ -10,7 +10,12 @@ export function AuthProvider({ children }) {
     });
     const [loading, setLoading] = useState(false);
     const [authError, setAuthError] = useState(null);
-    const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+    const [isLoginModalOpen, setIsLoginModalOpen] = useState(false); // Default MUST be false
+
+    // Check if user is admin based on email
+    const isAdmin = (email) => {
+        return email === 'adminjason@thyeloong.com' || email === 'adminjason';
+    };
 
     useEffect(() => {
         if (user) {
@@ -32,6 +37,7 @@ export function AuthProvider({ children }) {
                         name: session.user.user_metadata?.name || session.user.email?.split('@')[0] || 'User',
                         email: session.user.email,
                         phone: session.user.user_metadata?.phone || '',
+                        isAdmin: isAdmin(session.user.email),
                     });
                 } else if (event === 'SIGNED_OUT') {
                     setUser(null);
@@ -47,6 +53,7 @@ export function AuthProvider({ children }) {
                     name: session.user.user_metadata?.name || session.user.email?.split('@')[0] || 'User',
                     email: session.user.email,
                     phone: session.user.user_metadata?.phone || '',
+                    isAdmin: isAdmin(session.user.email),
                 });
             }
         });
@@ -59,40 +66,48 @@ export function AuthProvider({ children }) {
         setAuthError(null);
 
         try {
-            if (isUsingSupabase && supabase) {
-                const { data, error } = await supabase.auth.signInWithPassword({
-                    email,
-                    password,
-                });
+            if (!isUsingSupabase || !supabase) {
+                setAuthError('认证服务未配置，请联系管理员');
+                setLoading(false);
+                return false;
+            }
 
-                if (error) {
-                    // Handle specific Supabase errors
-                    if (error.message.includes('Invalid login credentials')) {
-                        setAuthError('邮箱或密码错误');
-                    } else if (error.message.includes('Email not confirmed')) {
-                        setAuthError('请先验证您的邮箱');
-                    } else {
-                        setAuthError(error.message || '登录失败，请重试');
-                    }
-                    setLoading(false);
-                    return false;
-                }
+            // Handle admin username - convert to email
+            let loginEmail = email;
+            if (email === 'adminjason') {
+                loginEmail = 'adminjason@thyeloong.com';
+            }
 
-                if (data.user) {
-                    setIsLoginModalOpen(false);
-                    setLoading(false);
-                    return true;
+            const { data, error } = await supabase.auth.signInWithPassword({
+                email: loginEmail,
+                password,
+            });
+
+            if (error) {
+                // Handle specific Supabase errors
+                if (error.message.includes('Invalid login credentials')) {
+                    setAuthError('邮箱或密码错误');
+                } else if (error.message.includes('Email not confirmed')) {
+                    setAuthError('请先验证您的邮箱');
+                } else {
+                    setAuthError(error.message || '登录失败，请重试');
                 }
-            } else {
-                // Mock login for development without Supabase
-                const mockUser = {
-                    id: Date.now().toString(),
-                    name: email.split('@')[0],
-                    email,
-                    phone: '+60 12-345 6789',
-                };
-                setUser(mockUser);
+                setLoading(false);
+                return false;
+            }
+
+            if (data.user) {
                 setIsLoginModalOpen(false);
+
+                // Check if user is admin and redirect
+                const userIsAdmin = isAdmin(data.user.email);
+                if (userIsAdmin) {
+                    // Redirect to admin dashboard
+                    setTimeout(() => {
+                        window.location.href = '/admin';
+                    }, 100);
+                }
+
                 setLoading(false);
                 return true;
             }
@@ -112,58 +127,51 @@ export function AuthProvider({ children }) {
         setAuthError(null);
 
         try {
-            if (isUsingSupabase && supabase) {
-                const { data, error } = await supabase.auth.signUp({
-                    email,
-                    password,
-                    options: {
-                        data: {
-                            name: name,
-                        },
-                    },
-                });
+            if (!isUsingSupabase || !supabase) {
+                setAuthError('认证服务未配置，请联系管理员');
+                setLoading(false);
+                return false;
+            }
 
-                if (error) {
-                    // Handle specific Supabase errors
-                    if (error.message.includes('already registered')) {
-                        setAuthError('该邮箱已被注册');
-                    } else if (error.message.includes('Password')) {
-                        setAuthError('密码至少需要6个字符');
-                    } else {
-                        setAuthError(error.message || '注册失败，请重试');
-                    }
+            const { data, error } = await supabase.auth.signUp({
+                email,
+                password,
+                options: {
+                    data: {
+                        name: name,
+                    },
+                },
+            });
+
+            if (error) {
+                // Handle specific Supabase errors
+                if (error.message.includes('already registered')) {
+                    setAuthError('该邮箱已被注册');
+                } else if (error.message.includes('Password')) {
+                    setAuthError('密码至少需要6个字符');
+                } else {
+                    setAuthError(error.message || '注册失败，请重试');
+                }
+                setLoading(false);
+                return false;
+            }
+
+            if (data.user) {
+                // Check if email confirmation is required
+                if (data.user.identities && data.user.identities.length === 0) {
+                    setAuthError('该邮箱已被注册');
                     setLoading(false);
                     return false;
                 }
 
-                if (data.user) {
-                    // Check if email confirmation is required
-                    if (data.user.identities && data.user.identities.length === 0) {
-                        setAuthError('该邮箱已被注册');
-                        setLoading(false);
-                        return false;
-                    }
-
-                    // Auto-login after registration (if email confirmation is disabled)
-                    setUser({
-                        id: data.user.id,
-                        name: name,
-                        email: data.user.email,
-                        phone: '',
-                    });
-                    setIsLoginModalOpen(false);
-                    setLoading(false);
-                    return true;
-                }
-            } else {
-                // Mock registration for development without Supabase
-                const mockUser = {
-                    id: Date.now().toString(),
-                    name,
-                    email,
+                // Auto-login after registration (if email confirmation is disabled)
+                setUser({
+                    id: data.user.id,
+                    name: name,
+                    email: data.user.email,
                     phone: '',
-                };
-                setUser(mockUser);
+                    isAdmin: isAdmin(data.user.email),
+                });
                 setIsLoginModalOpen(false);
                 setLoading(false);
                 return true;

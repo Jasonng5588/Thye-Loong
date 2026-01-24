@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
+import Icons from '../icons';
 import './Header.css';
 
 export default function Header() {
@@ -24,8 +25,8 @@ export default function Header() {
             <div className="header-top">
                 <div className="container">
                     <div className="header-top-content">
-                        <span>📍 营业时间: 7:00 AM - 11:00 PM | 📞 +60 12-345 6789</span>
-                        <span>🚚 购满 RM50 免费送货</span>
+                        <span><Icons.MapMarker style={{ marginRight: '4px', fontSize: '0.9rem' }} /> 营业时间: 7:00 AM - 11:00 PM | <Icons.Phone style={{ marginRight: '4px', fontSize: '0.9rem' }} /> +60 12-345 6789</span>
+                        <span><Icons.Delivery style={{ marginRight: '4px', fontSize: '0.9rem' }} /> 购满 RM50 免费送货</span>
                     </div>
                 </div>
             </div>
@@ -68,8 +69,10 @@ export default function Header() {
                                         <span className="user-name">{user.name}</span>
                                     </button>
                                     <div className="user-dropdown">
-                                        <Link to="/orders" className="dropdown-item">📦 我的订单</Link>
-                                        <button onClick={logout} className="dropdown-item">🚪 退出登录</button>
+                                        <Link to="/profile" className="dropdown-item"><Icons.User style={{ marginRight: '8px' }} /> 个人中心</Link>
+                                        <Link to="/orders" className="dropdown-item"><Icons.Box style={{ marginRight: '8px' }} /> 我的订单</Link>
+                                        <div className="dropdown-divider" style={{ height: '1px', background: '#e2e8f0', margin: '4px 0' }}></div>
+                                        <button onClick={logout} className="dropdown-item" style={{ color: '#ef4444' }}>🚪 退出登录</button>
                                     </div>
                                 </div>
                             ) : (
@@ -124,13 +127,13 @@ export default function Header() {
             <nav className={`header-nav ${isMobileMenuOpen ? 'open' : ''}`}>
                 <div className="container">
                     <ul className="nav-list">
-                        <li><Link to="/" className="nav-link">🏠 首页</Link></li>
-                        <li><Link to="/products" className="nav-link">🛒 所有商品</Link></li>
-                        <li><Link to="/products?category=drinks" className="nav-link">🥤 饮料</Link></li>
-                        <li><Link to="/products?category=snacks" className="nav-link">🍿 零食</Link></li>
-                        <li><Link to="/products?category=instant" className="nav-link">🍜 即食</Link></li>
+                        <li><Link to="/" className="nav-link"><Icons.Home style={{ marginRight: '6px' }} /> 首页</Link></li>
+                        <li><Link to="/products" className="nav-link"><Icons.ShoppingCart style={{ marginRight: '6px' }} /> 所有商品</Link></li>
+                        <li><Link to="/products?category=drinks" className="nav-link"><Icons.Drinks style={{ marginRight: '6px' }} /> 饮料</Link></li>
+                        <li><Link to="/products?category=snacks" className="nav-link"><Icons.Snacks style={{ marginRight: '6px' }} /> 零食</Link></li>
+                        <li><Link to="/products?category=instant" className="nav-link"><Icons.Food style={{ marginRight: '6px' }} /> 即食</Link></li>
                         <li><Link to="/products?category=daily" className="nav-link">🧴 日用品</Link></li>
-                        <li><Link to="/products?sale=true" className="nav-link sale">🔥 特价</Link></li>
+                        <li><Link to="/products?sale=true" className="nav-link sale"><Icons.Fire style={{ marginRight: '6px', color: '#f59e0b' }} /> 特价</Link></li>
                     </ul>
                 </div>
             </nav>
